@@ -706,7 +706,7 @@ app.use('/api', (req, res) => {
 
 const dist = path.join(__dirname, '..', 'dist');
 app.use(express.static(dist));
-app.get('*', (req, res, next) => {
+app.use((req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(dist, 'index.html'), (error) => {
     if (error) {

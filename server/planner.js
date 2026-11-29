@@ -437,8 +437,15 @@ export function heuristicPlan(mission, settings, selection = null) {
     const fallback = findAgent('Agents Orchestrator') || loadAgents()[0];
     selected.push(fallback);
   }
+  // `selected` may contain agent objects or agent-name strings (from selection
+  // or rankAgents). Resolve every entry to a real agent object before touching
+  // .division / .slug / .divisionLabel so heuristicPlan never crashes.
+  const selectedAgents = selected
+    .map((agent) => (typeof agent === 'string' ? findAgent(agent) : agent))
+    .filter((agent) => agent && typeof agent === 'object');
+
   const leadPattern = /architect|strategist|orchestrator|product manager|chief|director|lead|planner/i;
-  const discovery = selected
+  const discovery = selectedAgents
     .filter(
       (agent) =>
         agent.division === 'product' ||
@@ -446,8 +453,11 @@ export function heuristicPlan(mission, settings, selection = null) {
         leadPattern.test(agent.name)
     )
     .slice(0, 2);
-  if (!discovery.length && selected.length) discovery.push(selected[0]);
-  const build = selected.filter((agent) => !discovery.some((picked) => picked.slug === agent.slug));
+  if (!discovery.length && selectedAgents.length) discovery.push(selectedAgents[0]);
+  const build = selectedAgents.filter(
+    (agent) => !discovery.some((picked) => picked.slug === agent.slug)
+  );
+  const effectiveSelected = [...discovery, ...build];
   const fileInstruction = profile.wantsCode
     ? `\n\n## Workspace delivery (required)\nCreate the real files, not a description of them. Emit every file as a fenced block whose info string is exactly \`file:<relative path>\`, for example:\n\n\`\`\`file:index.html\n<!doctype html>\n...\n\`\`\`\n\nWrite complete, runnable contents with no placeholders. Do not claim a file exists unless you emitted it.`
     : '';
@@ -478,7 +488,7 @@ Phase: execution (${profile.label} mission). Use the discovery artifacts as inpu
       gate: false,
     });
   });
-  if (gateAgent && !selected.some((a) => a.slug === gateAgent.slug)) {
+  if (gateAgent && !effectiveSelected.some((a) => a.slug === gateAgent.slug)) {
     steps.push({
       key: 'gate',
       agent: gateAgent,
@@ -493,7 +503,7 @@ Phase: execution (${profile.label} mission). Use the discovery artifacts as inpu
     steps,
     source: 'heuristic',
     rationale: `${selection?.rationale || `Deterministic plan from the scored roster.`} Grouped into discovery → execution across ${new Set(
-      selected.map((agent) => agent.division)
+      effectiveSelected.map((agent) => agent.division)
     ).size} divisions, with an evidence gate appended.`,
     profile,
   };

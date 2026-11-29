@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Packaged builds ship the roster as an extra resource; dev runs use the repo.
 export const REPO_ROOT = process.env.AGENCY_AGENT_ROOT
   ? path.resolve(process.env.AGENCY_AGENT_ROOT)
-  : path.resolve(__dirname, '..', '..');
+  : path.resolve(__dirname, '..');
 
 // Division metadata mirrors the agency's own structure.
 export const DIVISIONS = {
