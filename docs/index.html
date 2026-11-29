@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0b0b" />
+    <meta name="description" content="Agency OS — multi-agent mission control that runs on your own computer. A desktop app (Electron + React + Express) with a real-shell agent that reads files, runs commands, delegates to specialists, and rolls back its own work." />
+    <title>Agency OS — Multi-agent mission control</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --bg: #0a0b0b;
+        --panel: #111313;
+        --panel-2: #161818;
+        --line: #262a29;
+        --line-soft: #1c1f1f;
+        --text: #ecefed;
+        --muted: #9ba3a1;
+        --dim: #67706d;
+        --lime: #c9f35b;
+        --lime-rgb: 201, 243, 91;
+        --radius: 14px;
+        --radius-sm: 10px;
+        --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+        --sans: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body, #root { min-height: 100%; }
+      body {
+        margin: 0;
+        color: var(--text);
+        background:
+          radial-gradient(900px 520px at 82% -12%, rgba(var(--lime-rgb), 0.075), transparent 62%),
+          radial-gradient(760px 460px at 4% 108%, rgba(111, 227, 215, 0.055), transparent 62%),
+          var(--bg);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; text-decoration: none; }
+      button, input, textarea, select { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: 0.55; }
+      code, pre { font-family: var(--mono); }
+      ::selection { background: var(--lime); color: #0a0b0b; }
+
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+      .eyebrow {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      h1 { font-size: clamp(34px, 5.4vw, 64px); letter-spacing: -0.02em; margin: 10px 0 10px; font-weight: 600; }
+      h2 { font-size: 24px; letter-spacing: -0.01em; margin: 34px 0 10px; font-weight: 600; }
+      p { color: var(--muted); max-width: 62ch; }
+      .lead { font-size: 18px; color: var(--text); }
+
+      .topbar { display: flex; align-items: center; gap: 12px; padding: 22px 0 0; }
+      .logo {
+        width: 38px; height: 38px;
+        display: grid; place-items: center;
+        border-radius: 10px;
+        background: var(--lime); color: #0a0b0b;
+        font-family: var(--mono); font-weight: 600; font-size: 18px;
+        box-shadow: 0 0 28px rgba(var(--lime-rgb), 0.18);
+      }
+      .badge {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 6px 12px; margin-top: 4px;
+        border: 1px solid var(--line);
+        border-radius: 999px; background: var(--panel);
+        font-family: var(--mono); font-size: 12px; color: var(--muted);
+      }
+      .badge.live { color: var(--lime); border-color: rgba(var(--lime-rgb), 0.3); }
+      .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+      .actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 11px 18px; min-height: 44px;
+        border: 0; border-radius: 10px;
+        font-size: 15px; font-weight: 600;
+        transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+      }
+      .btn.primary { background: var(--lime); color: #0a0b0b; }
+      .btn.primary:hover { background: #d8f46b; }
+      .btn.ghost { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+      .btn.ghost:hover { border-color: var(--dim); }
+      .btn.sm { padding: 8px 12px; min-height: auto; font-size: 13px; }
+
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 6px; }
+      @media (max-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } }
+      @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+
+      .card {
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+        transition: border-color 0.14s ease;
+      }
+      .card:hover { border-color: rgba(var(--lime-rgb), 0.4); }
+      .card .ic {
+        width: 34px; height: 34px; border-radius: 9px;
+        display: grid; place-items: center; margin-bottom: 12px;
+        background: var(--panel-2); color: var(--lime);
+      }
+      .card h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+      .card p { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+
+      .hero { position: relative; padding: 30px 0 50px; }
+      .hero-bg {
+        position: absolute; top: -120px; right: -120px; width: 420px; height: 420px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(var(--lime-rgb), 0.10), transparent 70%);
+        pointer-events: none;
+      }
+
+      .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px; margin-top: 12px; }
+      @media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; } }
+      .step {
+        position: relative; padding: 18px 18px 18px 44px;
+        border: 1px solid var(--line); border-radius: var(--radius-sm);
+        background: var(--panel); color: var(--text);
+      }
+      .step::before {
+        content: '';
+        position: absolute; left: 12px; top: 18px;
+        width: 14px; height: 14px; border-radius: 50%;
+        background: var(--lime);
+        box-shadow: 0 0 0 5px rgba(var(--lime-rgb), 0.12);
+      }
+      .step .n { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.08em; margin-bottom: 6px; }
+      .step h4 { margin: 0 0 4px; font-size: 14.5px; font-weight: 600; }
+      .step p { color: var(--muted); font-size: 12.5px; margin: 0; }
+
+      .code {
+        padding: 14px 16px; margin: 14px 0;
+        font-family: var(--mono);
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        color: var(--text); font-size: 12.5px; line-height: 1.6;
+        overflow-x: auto;
+      }
+
+      .screenshots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+      @media (max-width: 680px) { .screenshots { grid-template-columns: 1fr; } }
+      .shot {
+        border: 1px solid var(--line); border-radius: var(--radius);
+        background: var(--panel); min-height: 260px; overflow: hidden;
+        display: flex; flex-direction: column;
+      }
+      .shot .head { padding: 10px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-soft); }
+      .shot .mark { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--lime); color: #0a0b0b; font-family: var(--mono); font-weight: 600; font-size: 11px; }
+      .shot .role { font-size: 11px; color: var(--dim); font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+      .shot .strip { display: flex; gap: 2px; }
+      .shot .fill { flex: 1; height: 6px; border-radius: 999px; background: var(--line); }
+      .shot .fill.lime { background: var(--lime); }
+      .shot .fill.gray { background: var(--line-soft); }
+      .shot .body { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; }
+      .shot .label { padding: 10px 12px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--dim); font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+
+      .footer { margin-top: 70px; padding: 26px 28px 40px; border-top: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+      .foot-brand { display: flex; align-items: center; gap: 10px; }
+      .foot-brand .mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--lime); color: #0a0b0b; font-family: var(--mono); font-weight: 600; font-size: 12px; }
+      .foot-brand strong { font-size: 14px; }
+      .foot-brand span { color: var(--muted); font-size: 12.5px; }
+      .foot-links { display: flex; gap: 12px; font-size: 13px; }
+      .foot-links a { color: var(--muted); }
+      .foot-links a:hover { color: var(--text); }
+
+      hr { border: 0; border-top: 1px solid var(--line-soft); margin: 26px 0 0; }
+
+      @media (max-width: 560px) { .topbar { flex-wrap: wrap; } .footer { flex-direction: column; } }
+    </style>
+  </head>
+  <body>
+    <div class="hero">
+      <div class="hero-bg"></div>
+      <div class="wrap">
+        <div class="topbar">
+          <span class="logo">A</span>
+          <span class="badge"><span class="dot"></span>Desktop app · Windows 10/11 · v1.0.0</span>
+          <span class="badge live"><span class="dot"></span>Electron + React + Express</span>
+        </div>
+        <div style="margin-top: 18px;">
+          <p class="eyebrow">Multi-agent mission control that runs on your own computer</p>
+          <h1>Agency OS</h1>
+          <p class="lead">A desktop app that turns a team of specialist agents into one workflow you can direct, review, and roll back after the fact. The Lead reads real files, runs real commands, delegates, watches the team, and only closes when the runtime agrees the work is actually done.</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/Sherozabdulghaffar/agency-agents/releases" target="_blank">Download the installer</a>
+          <a class="btn ghost" href="#how">See how a mission runs</a>
+          <a class="btn ghost" href="https://github.com/Sherozabdulghaffar/agency-agents#getting-started" target="_blank">Run from source</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="hero-bg" style="position:absolute; inset:-40px; pointer-events:none; background: radial-gradient(circle at 50% 0, rgba(var(--lime-rgb),0.08), transparent 60%); z-index:-1;"></div>
+
+      <h2>The agent's own computer</h2>
+      <p>Most agent tools leave this part out. In Agency OS the agent runs on a <strong style="color:var(--text)">real shell on the machine</strong>, not a toy staging area:</p>
+      <div class="grid" style="margin-top:14px">
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
+          <h3>Real shell</h3>
+          <p>On Windows, commands run through <code>cmd.exe</code>. Pipes, <code>&&</code>/<code>||</code>, redirects, downloads, installers, <code>git</code>, <code>npm</code>, PowerShell — anything an administrator can type.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg></div>
+          <h3>Open anything on screen</h3>
+          <p><code>open_url</code> opens a URL, Chrome, Explorer, <code>cmd</code>, or any folder in the desktop default handler. <code>list_folder</code> reads any folder on the machine.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2 5 4-12 2 5h3"/></svg></div>
+          <h3>Rollback on demand</h3>
+          <p>Every file change is checkpointed per mission. Rollback restores the exact earlier bytes and removes the change record — the Lead's work and a specialist's work both roll back cleanly.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <h2>What it does</h2>
+      <p>You describe a goal in plain language and the app turns it into a mission. The mission has a <strong style="color:var(--text)">Lead</strong> that owns the outcome and any number of specialist agents it delegates to, reviews, steers, retries, cancels, or rolls back. The Lead works with real files and real commands, and the specialists do the same. The result is a real workspace on your machine — not a chat that talks about code it never touched.</p>
+
+      <div class="grid">
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+          <h3>Missions with a real team</h3>
+          <p>A Lead reads the project, delegates bounded tasks to specialists with a brief that says what to produce and for whom, then watches, steers, retries, cancels, and reviews the artifact before finishing.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-5-5 5-5M15 20l5-5-5-5"/></svg></div>
+          <h3>Specialists that report evidence</h3>
+          <p>Specialists read, search, list files, run commands, write files, and package deploys. Their prompt carries the project tree, their work log, upstream work, and the files already changed — grounded, not guessed.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/><path d="M10 7l2 2 4-4"/></svg></div>
+          <h3>Commands you can see</h3>
+          <p><code>run_command</code> returns the command, exit code, duration, and stdout/stderr, with a silence explanation when a command prints nothing. The Lead sees the same output in <code>check_tasks</code>.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><circle cx="21" cy="3" r="1.5"/></svg></div>
+          <h3>Deploy packaging</h3>
+          <p><code>package_deploy</code> builds the project and freezes a verified bundle under <code>deploy/</code> with a file manifest and the exact upload commands for static hosts or SSH — so a deploy request never ends in "I need API endpoints".</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
+          <h3>Folder-first projects</h3>
+          <p>A project is any folder on this computer. The built-in folder browser shows drives and the folders people keep projects in; type a path or pick with the system picker. Switch folders to switch workspaces and their chats.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4"/></svg></div>
+          <h3>Chats saved per folder</h3>
+          <p>Every chat lives under the folder it belongs to. Active and archived chats are shown separately in the sidebar, like the screenshot at the top of this README — nothing leaks outside the workspace.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <h2>How a mission runs</h2>
+      <div class="steps">
+        <div class="step"><div class="n">01 · Brief</div><h4>You send a build message</h4><p>The app dispatches a mission from your chat message or from Mission Control.</p></div>
+        <div class="step"><div class="n">02 · Read</div><h4>The Lead reads the real project</h4><p><code>read_file</code>/<code>search</code> the actual workspace, not a description of it.</p></div>
+        <div class="step"><div class="n">03 · Delegate</div><h4>The Lead picks specialists</h4><p>Bounded tasks with a brief that says what to produce and for whom.</p></div>
+        <div class="step"><div class="n">04 · Verify &amp; finish</div><h4>Review, then finish</h4><p>The Lead watches, steers, retries, cancels, reviews, verifies with a real tool, and calls <code>finish</code> when it is done.</p></div>
+      </div>
+
+      <div class="code"># First mission — paste this into the chat after you open the app and pick a folder
+npm test   # (inside Agency OS, try:)
+Build a landing page for a coffee subscription called Beanline.
+      </div>
+    </div>
+
+    <div class="wrap">
+      <h2>Getting started</h2>
+      <div class="grid">
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></div>
+          <h3>Desktop install</h3>
+          <p>Download <strong>Agency-OS-Setup-1.0.0.exe</strong> from the Releases tab and double-click it. One-click, no administrator password. (Unsigned build — Windows SmartScreen may warn; click <strong>More info → Run anyway</strong>.)</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4l4 4-4 4M8 20L4 16l4-4"/></svg></div>
+          <h3>Run from source</h3>
+          <p>Node.js 20. <code>cd studio && npm install && npm run dev</code> starts the engine on 127.0.0.1:4321 and the UI on 127.0.0.1:5173. <code>npm test</code> runs the full suite.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v4"/></svg></div>
+          <h3>A mission demo</h3>
+          <p>Open the app, pick a folder, and send a build message: <code>Build a landing page for a coffee subscription called Beanline.</code> Watch Mission Control or Run History for the journal, tokens, specialists, and files.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="screenshots">
+    <div class="shot">
+      <div class="head"><span class="mark">A</span><span class="role">Sidebar</span></div>
+      <div class="body">Projects tree · chats per folder · theme toggle</div>
+      <div class="label">Layout (screenshot)</div>
+    </div>
+    <div class="shot">
+      <div class="head"><span class="mark">A</span><span class="role">Mission console</span></div>
+      <div class="body">Lead actions, specialist task board, rollback</div>
+      <div class="label">Mission view (screenshot)</div>
+    </div>
+  </div>
+
+  <div class="wrap" style="max-width:100%">
+    <div class="footer">
+      <div class="foot-brand">
+        <span class="mark">A</span>
+        <div>
+          <strong>Agency OS</strong>
+          <span>Multi-agent mission control · Made with ❤️ by SHAHROZ</span>
+        </div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/Sherozabdulghaffar/agency-agents" target="_blank">GitHub</a>
+        <a href="https://github.com/Sherozabdulghaffar/agency-agents/releases" target="_blank">Releases</a>
+        <a href="https://Sherozabdulghaffar.github.io/agency-agents/" target="_blank">Project site</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

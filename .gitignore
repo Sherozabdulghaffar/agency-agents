@@ -1,0 +1,17 @@
+node_modules/
+dist/
+data/
+workspace/
+release/
+Agency-OS-for-friend/
+Agency-OS-for-friend.zip
+*.log
+.env
+.env.local
+.env.*
+out.txt
+*.exe
+*.blockmap
+*.yml
+*.ps1
+*.tmp

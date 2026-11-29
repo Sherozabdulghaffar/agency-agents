@@ -1,0 +1,196 @@
+{
+  "name": "agency-os",
+  "version": "1.0.0",
+  "private": true,
+  "main": "electron/main.js",
+  "type": "module",
+  "description": "Multi-agent orchestration studio for The Agency roster",
+  "author": "SHAHROZ",
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c green,cyan \"node server/index.js\" \"vite\"",
+    "dev:api": "node server/index.js",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node tests/run.mjs",
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "desktop:app": "electron .",
+    "dist": "npm run build && electron-builder --win nsis",
+    "dist:dir": "npm run build && electron-builder --win --dir"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.1.0",
+    "@fontsource/space-grotesk": "^5.1.0",
+    "express": "^4.21.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-markdown": "^9.0.3",
+    "react-router-dom": "^6.28.1",
+    "remark-gfm": "^4.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "vite": "^5.4.11"
+  },
+  "build": {
+    "appId": "com.shahroz.agencyos",
+    "productName": "Agency OS",
+    "asar": true,
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../academic",
+        "to": "agency/academic",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../design",
+        "to": "agency/design",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../engineering",
+        "to": "agency/engineering",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../finance",
+        "to": "agency/finance",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../game-development",
+        "to": "agency/game-development",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../gis",
+        "to": "agency/gis",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../healthcare",
+        "to": "agency/healthcare",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../marketing",
+        "to": "agency/marketing",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../paid-media",
+        "to": "agency/paid-media",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../product",
+        "to": "agency/product",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../project-management",
+        "to": "agency/project-management",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../research",
+        "to": "agency/research",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../sales",
+        "to": "agency/sales",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../security",
+        "to": "agency/security",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../spatial-computing",
+        "to": "agency/spatial-computing",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../specialized",
+        "to": "agency/specialized",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../support",
+        "to": "agency/support",
+        "filter": [
+          "**/*.md"
+        ]
+      },
+      {
+        "from": "../testing",
+        "to": "agency/testing",
+        "filter": [
+          "**/*.md"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Agency-OS-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Agency OS",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
