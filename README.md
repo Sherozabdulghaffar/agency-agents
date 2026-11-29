@@ -161,7 +161,6 @@ that the specialists pick from when assigned work in that area.
 Requires Node.js 20.
 
 ```bash
-cd studio
 npm install
 npm run dev        # starts the engine on 127.0.0.1:4321 and the UI on 127.0.0.1:5173
 ```
@@ -169,14 +168,12 @@ npm run dev        # starts the engine on 127.0.0.1:4321 and the UI on 127.0.0.1
 To run the engine alone (useful for tests or a headless start):
 
 ```bash
-cd studio
 PORT=4321 HOST=127.0.0.1 AGENCY_DATA_DIR=data/state node server/index.js
 ```
 
 To build the web bundle and the desktop installer:
 
 ```bash
-cd studio
 npm run build       # web bundle -> dist/
 npm run dist        # Windows installer -> release/Agency-OS-Setup-1.0.0.exe
 ```
@@ -184,10 +181,16 @@ npm run dist        # Windows installer -> release/Agency-OS-Setup-1.0.0.exe
 To run the full test suite:
 
 ```bash
-cd studio
 npm test            # native, computer, command, specialist-tools, deploy,
                     # conductor, hardening, clarify, and HTTP end-to-end
 ```
+
+> The app UI source (`src/`) must be present at the repository root to build.
+> If `npm run build` cannot resolve `/src/main.jsx`, the React UI tree is
+> missing from this checkout — restore it (from your working `studio/` source,
+> a backup, or another machine) and then `npm run build` + `npm run dist` will
+> produce the installer below. The backend (`server/`), Electron shell
+> (`electron/`), tests (`tests/`), and agent-library folders are all present.
 
 ## First mission
 
@@ -240,6 +243,45 @@ Not every role appears in every mission — the Lead picks the ones the work nee
 | Routing | Which provider/model each tier (Lead/specialist/reviewer/fast) uses |
 | Execution | Concurrency, attempts, temperatures, token budgets, tool use, self-critique, clarify |
 | Orchestration limits | Action budget, token budget, wall clock, specialist concurrency, command timeout, full computer access |
+
+## Contributing
+
+Agency OS is a personal build and is not open for broad contributions, but the
+repo is public so you can read exactly how it works and reuse the parts that are
+useful to you.
+
+### What you can do
+
+- **Read and reuse.** The agent-library folders (academic, design, engineering,
+  finance, game-development, gis, healthcare, marketing, paid-media, product,
+  project-management, research, sales, security, spatial-computing, specialized,
+  support, testing) are compact field-agent reference docs. Pick a role, read its
+  setup, typical tasks, and guardrails, and adapt it to your own workflow.
+- **File an issue.** If something is unclear, missing, or behaves wrong, open an
+  issue with what you expected, what happened, and the steps to reproduce.
+- **Share a mission idea.** A good first mission is the fastest way to find what
+  the app does and does not do yet. Try: _Build a landing page for a coffee
+  subscription called Beanline._
+
+### What to avoid
+
+- **No secrets anywhere.** Do not commit provider keys, `.env`, `state.json`,
+  workspace data, or any credential. The build ships with none of these by
+  design. If you need keys, store them locally in the app's Settings → Providers.
+- **Keep the build clean.** `node_modules/`, `dist/`, `data/`, `workspace/`,
+  `release/`, and the friend package folder are excluded by `.gitignore` for a
+  reason. Do not force them into the repo.
+- **Respect the license.** No license applied — all rights reserved. Do not
+  redistribute, fork, or repackage this project without the maker's permission.
+  If you want to share a copy with someone, ask first and send the signed-off
+  release (or a copy with its SHA-256) so they can verify it arrived intact.
+
+### Pull requests
+
+Pull requests are welcome for small, clearly-scoped fixes: typos, clearer docs,
+  a better prompt in one of the field-agent folders, or a genuine bug. For larger
+  changes, open an issue first so we can agree on the direction before you spend
+  time on it. Add or update a test when your change changes behavior.
 
 ## License
 
