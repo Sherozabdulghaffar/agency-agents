@@ -14,8 +14,6 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        working-directory: studio
         run: npm ci
       - name: Run the test suite
-        working-directory: studio
         run: npm test
