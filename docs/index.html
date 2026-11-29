@@ -7,6 +7,9 @@
     <meta name="description" content="Agency OS — multi-agent mission control that runs on your own computer. A desktop app (Electron + React + Express) with a real-shell agent that reads files, runs commands, delegates to specialists, and rolls back its own work." />
     <title>Agency OS — Multi-agent mission control</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
       :root {
         --bg: #0a0b0b;
@@ -23,20 +26,20 @@
         --radius-sm: 10px;
         --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
         --sans: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --scene-z: 0;
       }
       * { box-sizing: border-box; }
       html, body, #root { min-height: 100%; }
+      html { scroll-behavior: smooth; }
       body {
         margin: 0;
         color: var(--text);
-        background:
-          radial-gradient(900px 520px at 82% -12%, rgba(var(--lime-rgb), 0.075), transparent 62%),
-          radial-gradient(760px 460px at 4% 108%, rgba(111, 227, 215, 0.055), transparent 62%),
-          var(--bg);
+        background: var(--bg);
         font-family: var(--sans);
         font-size: 16px;
         line-height: 1.55;
         -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
       }
       a { color: inherit; text-decoration: none; }
       button, input, textarea, select { font: inherit; color: inherit; }
@@ -44,7 +47,6 @@
       button:disabled { cursor: not-allowed; opacity: 0.55; }
       code, pre { font-family: var(--mono); }
       ::selection { background: var(--lime); color: #0a0b0b; }
-
       .wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
       .eyebrow {
         font-family: var(--mono);
@@ -57,6 +59,26 @@
       h2 { font-size: 24px; letter-spacing: -0.01em; margin: 34px 0 10px; font-weight: 600; }
       p { color: var(--muted); max-width: 62ch; }
       .lead { font-size: 18px; color: var(--text); }
+
+      /* Scene layer */
+      #scene-wrap {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        will-change: transform;
+      }
+      #scene-canvas { display: block; width: 100%; height: 100%; }
+      .scroll-spacer {
+        position: relative;
+        z-index: 1;
+        pointer-events: none;
+      }
+      .content {
+        position: relative;
+        z-index: 2;
+      }
+      .content > * { position: relative; }
 
       .topbar { display: flex; align-items: center; gap: 12px; padding: 22px 0 0; }
       .logo {
@@ -83,7 +105,7 @@
         padding: 11px 18px; min-height: 44px;
         border: 0; border-radius: 10px;
         font-size: 15px; font-weight: 600;
-        transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+        transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
       }
       .btn.primary { background: var(--lime); color: #0a0b0b; }
       .btn.primary:hover { background: #d8f46b; }
@@ -100,9 +122,9 @@
         border: 1px solid var(--line);
         border-radius: var(--radius);
         background: var(--panel);
-        transition: border-color 0.14s ease;
+        transition: border-color 0.14s ease, transform 0.25s ease, box-shadow 0.25s ease;
       }
-      .card:hover { border-color: rgba(var(--lime-rgb), 0.4); }
+      .card:hover { border-color: rgba(var(--lime-rgb), 0.4); transform: translateY(-2px); box-shadow: 0 18px 40px -20px rgba(0,0,0,0.6); }
       .card .ic {
         width: 34px; height: 34px; border-radius: 9px;
         display: grid; place-items: center; margin-bottom: 12px;
@@ -111,13 +133,8 @@
       .card h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
       .card p { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 
-      .hero { position: relative; padding: 30px 0 50px; }
-      .hero-bg {
-        position: absolute; top: -120px; right: -120px; width: 420px; height: 420px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(var(--lime-rgb), 0.10), transparent 70%);
-        pointer-events: none;
-      }
+      .hero { position: relative; padding: 30px 0 50px; text-align: left; }
+      .hero .wrap { display: grid; grid-template-columns: 1fr; max-width: 980px; }
 
       .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px; margin-top: 12px; }
       @media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; } }
@@ -153,7 +170,9 @@
         border: 1px solid var(--line); border-radius: var(--radius);
         background: var(--panel); min-height: 260px; overflow: hidden;
         display: flex; flex-direction: column;
+        transition: border-color 0.14s ease, transform 0.25s ease;
       }
+      .shot:hover { border-color: rgba(var(--lime-rgb), 0.4); transform: translateY(-2px); }
       .shot .head { padding: 10px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-soft); }
       .shot .mark { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--lime); color: #0a0b0b; font-family: var(--mono); font-weight: 600; font-size: 11px; }
       .shot .role { font-size: 11px; color: var(--dim); font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -176,157 +195,574 @@
       hr { border: 0; border-top: 1px solid var(--line-soft); margin: 26px 0 0; }
 
       @media (max-width: 560px) { .topbar { flex-wrap: wrap; } .footer { flex-direction: column; } }
+
+      /* Scroll reveal */
+      .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+      .reveal.in { opacity: 1; transform: translateY(0); }
     </style>
   </head>
   <body>
-    <div class="hero">
-      <div class="hero-bg"></div>
-      <div class="wrap">
-        <div class="topbar">
-          <span class="logo">A</span>
-          <span class="badge"><span class="dot"></span>Desktop app · Windows 10/11 · v1.0.0</span>
-          <span class="badge live"><span class="dot"></span>Electron + React + Express</span>
-        </div>
-        <div style="margin-top: 18px;">
-          <p class="eyebrow">Multi-agent mission control that runs on your own computer</p>
-          <h1>Agency OS</h1>
-          <p class="lead">A desktop app that turns a team of specialist agents into one workflow you can direct, review, and roll back after the fact. The Lead reads real files, runs real commands, delegates, watches the team, and only closes when the runtime agrees the work is actually done.</p>
-        </div>
-        <div class="actions">
-          <a class="btn primary" href="https://github.com/Sherozabdulghaffar/agency-agents/releases" target="_blank">Download the installer</a>
-          <a class="btn ghost" href="#how">See how a mission runs</a>
-          <a class="btn ghost" href="https://github.com/Sherozabdulghaffar/agency-agents#getting-started" target="_blank">Run from source</a>
-        </div>
-      </div>
+    <div id="scene-wrap" aria-hidden="true">
+      <canvas id="scene-canvas"></canvas>
     </div>
 
-    <div class="wrap">
-      <div class="hero-bg" style="position:absolute; inset:-40px; pointer-events:none; background: radial-gradient(circle at 50% 0, rgba(var(--lime-rgb),0.08), transparent 60%); z-index:-1;"></div>
+    <div class="scroll-spacer">
+      <div class="content">
 
-      <h2>The agent's own computer</h2>
-      <p>Most agent tools leave this part out. In Agency OS the agent runs on a <strong style="color:var(--text)">real shell on the machine</strong>, not a toy staging area:</p>
-      <div class="grid" style="margin-top:14px">
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
-          <h3>Real shell</h3>
-          <p>On Windows, commands run through <code>cmd.exe</code>. Pipes, <code>&&</code>/<code>||</code>, redirects, downloads, installers, <code>git</code>, <code>npm</code>, PowerShell — anything an administrator can type.</p>
+        <div class="hero">
+          <div class="wrap">
+            <div class="topbar">
+              <span class="logo">A</span>
+              <span class="badge"><span class="dot"></span>Desktop app · Windows 10/11 · v1.0.0</span>
+              <span class="badge live"><span class="dot"></span>Electron + React + Express</span>
+            </div>
+            <div style="margin-top: 18px;">
+              <p class="eyebrow">Multi-agent mission control that runs on your own computer</p>
+              <h1>Agency OS</h1>
+              <p class="lead">A desktop app that turns a team of specialist agents into one workflow you can direct, review, and roll back after the fact. The Lead reads real files, runs real commands, delegates, watches the team, and only closes when the runtime agrees the work is actually done.</p>
+            </div>
+            <div class="actions">
+              <a class="btn primary" href="https://github.com/Sherozabdulghaffar/agency-agents/releases" target="_blank">Download the installer</a>
+              <a class="btn ghost" href="#how">See how a mission runs</a>
+              <a class="btn ghost" href="https://github.com/Sherozabdulghaffar/agency-agents#getting-started" target="_blank">Run from source</a>
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg></div>
-          <h3>Open anything on screen</h3>
-          <p><code>open_url</code> opens a URL, Chrome, Explorer, <code>cmd</code>, or any folder in the desktop default handler. <code>list_folder</code> reads any folder on the machine.</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2 5 4-12 2 5h3"/></svg></div>
-          <h3>Rollback on demand</h3>
-          <p>Every file change is checkpointed per mission. Rollback restores the exact earlier bytes and removes the change record — the Lead's work and a specialist's work both roll back cleanly.</p>
-        </div>
-      </div>
-    </div>
 
-    <div class="wrap">
-      <h2>What it does</h2>
-      <p>You describe a goal in plain language and the app turns it into a mission. The mission has a <strong style="color:var(--text)">Lead</strong> that owns the outcome and any number of specialist agents it delegates to, reviews, steers, retries, cancels, or rolls back. The Lead works with real files and real commands, and the specialists do the same. The result is a real workspace on your machine — not a chat that talks about code it never touched.</p>
+        <div class="wrap">
+          <h2>The agent's own computer</h2>
+          <p class="reveal">Most agent tools leave this part out. In Agency OS the agent runs on a <strong style="color:var(--text)">real shell on the machine</strong>, not a toy staging area:</p>
+          <div class="grid" style="margin-top:14px">
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
+              <h3>Real shell</h3>
+              <p>On Windows, commands run through <code>cmd.exe</code>. Pipes, <code>&&</code>/<code>||</code>, redirects, downloads, installers, <code>git</code>, <code>npm</code>, PowerShell — anything an administrator can type.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg></div>
+              <h3>Open anything on screen</h3>
+              <p><code>open_url</code> opens a URL, Chrome, Explorer, <code>cmd</code>, or any folder in the desktop default handler. <code>list_folder</code> reads any folder on the machine.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2 5 4-12 2 5h3"/></svg></div>
+              <h3>Rollback on demand</h3>
+              <p>Every file change is checkpointed per mission. Rollback restores the exact earlier bytes and removes the change record — the Lead's work and a specialist's work both roll back cleanly.</p>
+            </div>
+          </div>
+        </div>
 
-      <div class="grid">
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
-          <h3>Missions with a real team</h3>
-          <p>A Lead reads the project, delegates bounded tasks to specialists with a brief that says what to produce and for whom, then watches, steers, retries, cancels, and reviews the artifact before finishing.</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-5-5 5-5M15 20l5-5-5-5"/></svg></div>
-          <h3>Specialists that report evidence</h3>
-          <p>Specialists read, search, list files, run commands, write files, and package deploys. Their prompt carries the project tree, their work log, upstream work, and the files already changed — grounded, not guessed.</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/><path d="M10 7l2 2 4-4"/></svg></div>
-          <h3>Commands you can see</h3>
-          <p><code>run_command</code> returns the command, exit code, duration, and stdout/stderr, with a silence explanation when a command prints nothing. The Lead sees the same output in <code>check_tasks</code>.</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><circle cx="21" cy="3" r="1.5"/></svg></div>
-          <h3>Deploy packaging</h3>
-          <p><code>package_deploy</code> builds the project and freezes a verified bundle under <code>deploy/</code> with a file manifest and the exact upload commands for static hosts or SSH — so a deploy request never ends in "I need API endpoints".</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></div>
-          <h3>Folder-first projects</h3>
-          <p>A project is any folder on this computer. The built-in folder browser shows drives and the folders people keep projects in; type a path or pick with the system picker. Switch folders to switch workspaces and their chats.</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4"/></svg></div>
-          <h3>Chats saved per folder</h3>
-          <p>Every chat lives under the folder it belongs to. Active and archived chats are shown separately in the sidebar, like the screenshot at the top of this README — nothing leaks outside the workspace.</p>
-        </div>
-      </div>
-    </div>
+        <div class="wrap">
+          <h2>What it does</h2>
+          <p class="reveal">You describe a goal in plain language and the app turns it into a mission. The mission has a <strong style="color:var(--text)">Lead</strong> that owns the outcome and any number of specialist agents it delegates to, reviews, steers, retries, cancels, or rolls back. The Lead works with real files and real commands, and the specialists do the same. The result is a real workspace on your machine — not a chat that talks about code it never touched.</p>
 
-    <div class="wrap">
-      <h2>How a mission runs</h2>
-      <div class="steps">
-        <div class="step"><div class="n">01 · Brief</div><h4>You send a build message</h4><p>The app dispatches a mission from your chat message or from Mission Control.</p></div>
-        <div class="step"><div class="n">02 · Read</div><h4>The Lead reads the real project</h4><p><code>read_file</code>/<code>search</code> the actual workspace, not a description of it.</p></div>
-        <div class="step"><div class="n">03 · Delegate</div><h4>The Lead picks specialists</h4><p>Bounded tasks with a brief that says what to produce and for whom.</p></div>
-        <div class="step"><div class="n">04 · Verify &amp; finish</div><h4>Review, then finish</h4><p>The Lead watches, steers, retries, cancels, reviews, verifies with a real tool, and calls <code>finish</code> when it is done.</p></div>
-      </div>
+          <div class="grid">
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+              <h3>Missions with a real team</h3>
+              <p>A Lead reads the project, delegates bounded tasks to specialists with a brief that says what to produce and for whom, then watches, steers, retries, cancels, and reviews the artifact before finishing.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-5-5 5-5M15 20l5-5-5-5"/></svg></div>
+              <h3>Specialists that report evidence</h3>
+              <p>Specialists read, search, list files, run commands, write files, and package deploys. Their prompt carries the project tree, their work log, upstream work, and the files already changed — grounded, not guessed.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/><path d="M10 7l2 2 4-4"/></svg></div>
+              <h3>Commands you can see</h3>
+              <p><code>run_command</code> returns the command, exit code, duration, and stdout/stderr, with a silence explanation when a command prints nothing. The Lead sees the same output in <code>check_tasks</code>.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><circle cx="21" cy="3" r="1.5"/></svg></div>
+              <h3>Deploy packaging</h3>
+              <p><code>package_deploy</code> builds the project and freezes a verified bundle under <code>deploy/</code> with a file manifest and the exact upload commands for static hosts or SSH — so a deploy request never ends in "I need API endpoints".</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></div>
+              <h3>Folder-first projects</h3>
+              <p>A project is any folder on this computer. The built-in folder browser shows drives and the folders people keep projects in; type a path or pick with the system picker. Switch folders to switch workspaces and their chats.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4"/></svg></div>
+              <h3>Chats saved per folder</h3>
+              <p>Every chat lives under the folder it belongs to. Active and archived chats are shown separately in the sidebar, like the screenshot at the top of this README — nothing leaks outside the workspace.</p>
+            </div>
+          </div>
+        </div>
 
-      <div class="code"># First mission — paste this into the chat after you open the app and pick a folder
+        <div class="wrap" id="how">
+          <h2>How a mission runs</h2>
+          <div class="steps">
+            <div class="step reveal"><div class="n">01 · Brief</div><h4>You send a build message</h4><p>The app dispatches a mission from your chat message or from Mission Control.</p></div>
+            <div class="step reveal"><div class="n">02 · Read</div><h4>The Lead reads the real project</h4><p><code>read_file</code>/<code>search</code> the actual workspace, not a description of it.</p></div>
+            <div class="step reveal"><div class="n">03 · Delegate</div><h4>The Lead picks specialists</h4><p>Bounded tasks with a brief that says what to produce and for whom.</p></div>
+            <div class="step reveal"><div class="n">04 · Verify &amp; finish</div><h4>Review, then finish</h4><p>The Lead watches, steers, retries, cancels, reviews, verifies with a real tool, and calls <code>finish</code> when it is done.</p></div>
+          </div>
+
+          <div class="code reveal"># First mission — paste this into the chat after you open the app and pick a folder
 npm test   # (inside Agency OS, try:)
 Build a landing page for a coffee subscription called Beanline.
+        </div>
+        </div>
+
+        <div class="wrap">
+          <h2>Getting started</h2>
+          <div class="grid">
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></div>
+              <h3>Desktop install</h3>
+              <p>Download <strong>Agency-OS-Setup-1.0.0.exe</strong> from the Releases tab and double-click it. One-click, no administrator password. (Unsigned build — Windows SmartScreen may warn; click <strong>More info → Run anyway</strong>.)</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4l4 4-4 4M8 20L4 16l4-4"/></svg></div>
+              <h3>Run from source</h3>
+              <p>Node.js 20. <code>cd studio && npm install && npm run dev</code> starts the engine on 127.0.0.1:4321 and the UI on 127.0.0.1:5173. <code>npm test</code> runs the full suite.</p>
+            </div>
+            <div class="card reveal">
+              <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v4"/></svg></div>
+              <h3>A mission demo</h3>
+              <p>Open the app, pick a folder, and send a build message: <code>Build a landing page for a coffee subscription called Beanline.</code> Watch Mission Control or Run History for the journal, tokens, specialists, and files.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="screenshots">
+          <div class="shot reveal">
+            <div class="head"><span class="mark">A</span><span class="role">Sidebar</span></div>
+            <div class="body">Projects tree · chats per folder · theme toggle</div>
+            <div class="label">Layout (screenshot)</div>
+          </div>
+          <div class="shot reveal">
+            <div class="head"><span class="mark">A</span><span class="role">Mission console</span></div>
+            <div class="body">Lead actions, specialist task board, rollback</div>
+            <div class="label">Mission view (screenshot)</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="wrap" style="max-width:100%">
+        <div class="footer reveal">
+          <div class="foot-brand">
+            <span class="mark">A</span>
+            <div>
+              <strong>Agency OS</strong>
+              <span>Multi-agent mission control · Made with ❤️ by SHAHROZ</span>
+            </div>
+          </div>
+          <div class="foot-links">
+            <a href="https://github.com/Sherozabdulghaffar/agency-agents" target="_blank">GitHub</a>
+            <a href="https://github.com/Sherozabdulghaffar/agency-agents/releases" target="_blank">Releases</a>
+            <a href="https://Sherozabdulghaffar.github.io/agency-agents/" target="_blank">Project site</a>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="wrap">
-      <h2>Getting started</h2>
-      <div class="grid">
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></div>
-          <h3>Desktop install</h3>
-          <p>Download <strong>Agency-OS-Setup-1.0.0.exe</strong> from the Releases tab and double-click it. One-click, no administrator password. (Unsigned build — Windows SmartScreen may warn; click <strong>More info → Run anyway</strong>.)</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4l4 4-4 4M8 20L4 16l4-4"/></svg></div>
-          <h3>Run from source</h3>
-          <p>Node.js 20. <code>cd studio && npm install && npm run dev</code> starts the engine on 127.0.0.1:4321 and the UI on 127.0.0.1:5173. <code>npm test</code> runs the full suite.</p>
-        </div>
-        <div class="card">
-          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v4"/></svg></div>
-          <h3>A mission demo</h3>
-          <p>Open the app, pick a folder, and send a build message: <code>Build a landing page for a coffee subscription called Beanline.</code> Watch Mission Control or Run History for the journal, tokens, specialists, and files.</p>
-        </div>
-      </div>
-    </div>
-  </div>
+    <script>
+      (function () {
+        'use strict';
 
-  <div class="screenshots">
-    <div class="shot">
-      <div class="head"><span class="mark">A</span><span class="role">Sidebar</span></div>
-      <div class="body">Projects tree · chats per folder · theme toggle</div>
-      <div class="label">Layout (screenshot)</div>
-    </div>
-    <div class="shot">
-      <div class="head"><span class="mark">A</span><span class="role">Mission console</span></div>
-      <div class="body">Lead actions, specialist task board, rollback</div>
-      <div class="label">Mission view (screenshot)</div>
-    </div>
-  </div>
+        var canvas = document.getElementById('scene-canvas');
+        var wrap = document.getElementById('scene-wrap');
+        if (!canvas) return;
 
-  <div class="wrap" style="max-width:100%">
-    <div class="footer">
-      <div class="foot-brand">
-        <span class="mark">A</span>
-        <div>
-          <strong>Agency OS</strong>
-          <span>Multi-agent mission control · Made with ❤️ by SHAHROZ</span>
-        </div>
-      </div>
-      <div class="foot-links">
-        <a href="https://github.com/Sherozabdulghaffar/agency-agents" target="_blank">GitHub</a>
-        <a href="https://github.com/Sherozabdulghaffar/agency-agents/releases" target="_blank">Releases</a>
-        <a href="https://Sherozabdulghaffar.github.io/agency-agents/" target="_blank">Project site</a>
-      </div>
-    </div>
-  </div>
-</body>
+        // --- tiny math helpers so we don't need a heavy dependency ---
+        function vec3(x, y, z) { return { x: x || 0, y: y || 0, z: z || 0 }; }
+        function add(a, b) { return vec3(a.x + b.x, a.y + b.y, a.z + b.z); }
+        function scale(v, s) { return vec3(v.x * s, v.y * s, v.z * s); }
+        function dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+        function length(v) { return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+        function normalize(v) { var l = length(v) || 1; return vec3(v.x / l, v.y / l, v.z / l); }
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+        function mat4() {
+          var m = new Float32Array(16);
+          m[0] = m[5] = m[10] = m[15] = 1;
+          return m;
+        }
+        function perspective(fovY, aspect, near, far) {
+          var f = 1 / Math.tan(fovY / 2);
+          var nf = 1 / (near - far);
+          var m = new Float32Array(16);
+          m[0] = f / aspect; m[5] = f; m[10] = (far + near) * nf; m[11] = -1;
+          m[14] = 2 * far * near * nf;
+          return m;
+        }
+        function lookAt(eye, target, up) {
+          var z = normalize(vec3(eye.x - target.x, eye.y - target.y, eye.z - target.z));
+          var x = normalize(vec3(
+            up.y * z.z - up.z * z.y,
+            up.z * z.x - up.x * z.z,
+            up.x * z.y - up.y * z.x));
+          var y = vec3(
+            z.x * x.z - z.z * x.x,
+            z.z * x.y - z.y * x.x,
+            z.y * x.x - z.x * x.y);
+          var m = new Float32Array(16);
+          m[0] = x.x; m[1] = y.x; m[2] = z.x; m[3] = 0;
+          m[4] = x.y; m[5] = y.y; m[6] = z.y; m[7] = 0;
+          m[8] = x.z; m[9] = y.z; m[10] = z.z; m[11] = 0;
+          m[12] = -dot(x, eye); m[13] = -dot(y, eye); m[14] = -dot(z, eye); m[15] = 1;
+          return m;
+        }
+        function multiply(a, b) {
+          var out = new Float32Array(16);
+          for (var i = 0; i < 4; i++) {
+            for (var j = 0; j < 4; j++) {
+              var sum = 0;
+              for (var k = 0; k < 4; k++) sum += a[i + k * 4] * b[k + j * 4];
+              out[i + j * 4] = sum;
+            }
+          }
+          return out;
+        }
+        function transformPoint(m, p) {
+          var x = p.x, y = p.y, z = p.z;
+          return vec3(
+            m[0] * x + m[4] * y + m[8] * z + m[12],
+            m[1] * x + m[5] * y + m[9] * z + m[13],
+            m[2] * x + m[6] * y + m[10] * z + m[14]);
+        }
+        function transformDir(m, p) {
+          var x = p.x, y = p.y, z = p.z;
+          return vec3(
+            m[0] * x + m[4] * y + m[8] * z,
+            m[1] * x + m[5] * y + m[9] * z,
+            m[2] * x + m[6] * y + m[10] * z);
+        }
+
+        // --- scene state ---
+        var state = {
+          progress: 0,        // 0..1 mapped from scroll
+          targetProgress: 0,
+          time: 0,
+          mouseX: 0, mouseY: 0,
+          smoothMouseX: 0, smoothMouseY: 0
+        };
+
+        // Camera orbit driven by scroll + mouse
+        // At progress 0: camera looks at scene from front-low.
+        // At progress 1: camera has orbited around and risen a bit.
+        var CAM_ORBIT_EYE_0 = vec3(0, 0.9, 4.2);
+        var CAM_ORBIT_EYE_1 = vec3(2.3, 2.0, 3.4);
+        var CAM_TARGET_0   = vec3(0, 0.5, 0);
+        var CAM_TARGET_1   = vec3(0, 0.8, 0);
+
+        // Scene elements: a central "agent" hub + orbiting nodes
+        // We keep it as a small graph of points + lines + drifting particles.
+        var nodes = [];
+        var edges = [];
+        var particles = [];
+
+        function buildScene() {
+          nodes = [];
+          edges = [];
+          particles = [];
+
+          // Central hub
+          nodes.push({ pos: vec3(0, 0.5, 0), color: [201, 243, 91], baseRadius: 0.22, phase: 0 });
+
+          // Orbiting specialist nodes
+          var ringColors = [
+            [220, 160, 110],
+            [120, 190, 230],
+            [160, 220, 140],
+            [230, 170, 200],
+            [180, 200, 240]
+          ];
+          var count = 5;
+          for (var i = 0; i < count; i++) {
+            var angle = (i / count) * Math.PI * 2;
+            var radius = 1.7;
+            var yBase = 0.5 + Math.sin(angle * 2) * 0.4;
+            nodes.push({
+              pos: vec3(Math.cos(angle) * radius, yBase, Math.sin(angle) * radius),
+              color: ringColors[i % ringColors.length],
+              baseRadius: 0.12,
+              phase: i
+            });
+          }
+
+          // Edges: hub to each ring node, plus a few ring-to-ring edges
+          for (var i = 1; i < nodes.length; i++) {
+            edges.push({ from: 0, to: i });
+          }
+          edges.push({ from: 1, to: 3 });
+          edges.push({ from: 2, to: 4 });
+
+          // Particles: small field of drifting motes
+          for (var i = 0; i < 140; i++) {
+            particles.push({
+              basePos: vec3(
+                (Math.random() - 0.5) * 7,
+                (Math.random() - 0.5) * 4 + 0.6,
+                (Math.random() - 0.5) * 7 - 1.5),
+              vel: vec3(
+                (Math.random() - 0.5) * 0.0006,
+                (Math.random() - 0.5) * 0.0004,
+                (Math.random() - 0.5) * 0.0006),
+              size: 0.012 + Math.random() * 0.018,
+              phase: Math.random() * Math.PI * 2,
+              color: (Math.random() < 0.5) ? [201, 243, 91] : [220, 200, 140]
+            });
+          }
+        }
+        buildScene();
+
+        var lastNodePositions = nodes.map(function (n) { return n.pos; });
+        var nodePositions = nodes.map(function (n) { return n.pos; });
+
+        // --- rendering ---
+        var ctx = canvas.getContext('2d');
+        var dpr = Math.max(1, window.devicePixelRatio || 1);
+
+        function resize() {
+          var w = window.innerWidth;
+          var h = window.innerHeight;
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+          canvas.style.width = w + 'px';
+          canvas.style.height = h + 'px';
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function project(p, viewProj, viewport) {
+          var mp = multiply(viewProj, viewport);
+          var tp = transformPoint(mp, p);
+          var eps = 1e-6;
+          if (tp.z < eps) tp.z = eps;
+          var x = tp.x / tp.z;
+          var y = -tp.y / tp.z;
+          return { x: x, y: y, z: tp.z, depth: tp.z };
+        }
+
+        function drawLine(from, to, color, vp, intensity) {
+          var a = project(from, viewProj, vp);
+          var b = project(to, viewProj, vp);
+          if (a.depth < 0.001 && b.depth < 0.001) return;
+          var alpha = clamp(intensity * (0.35 + 0.65 * Math.min(a.depth, b.depth) / 6), 0, 1);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',' + alpha.toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1, (1 / Math.min(a.depth, b.depth)) * 1.2 * dpr);
+          ctx.stroke();
+        }
+
+        function drawNode(p, color, radius, intensity, glow) {
+          var pr = project(p, viewProj, vp);
+          if (pr.depth < 0.001) return;
+          var r = radius * (1 / Math.max(0.2, pr.depth)) * dpr * 0.6;
+          var alpha = clamp(intensity * (0.55 + 0.45 * Math.min(pr.depth, 6) / 6), 0, 1);
+
+          // glow
+          if (glow) {
+            var g = r * 2.4;
+            var grad = ctx.createRadialGradient(pr.x, pr.y, 0, pr.x, pr.y, g);
+            grad.addColorStop(0, 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',' + (alpha * 0.35).toFixed(3) + ')');
+            grad.addColorStop(1, 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0)');
+            ctx.beginPath();
+            ctx.arc(pr.x, pr.y, g, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+          }
+
+          // body
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, Math.max(1, r), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',' + alpha.toFixed(3) + ')';
+          ctx.fill();
+
+          // bright core
+          if (r > 2) {
+            ctx.beginPath();
+            ctx.arc(pr.x, pr.y, Math.max(1, r * 0.4), 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,' + (alpha * 0.5).toFixed(3) + ')';
+            ctx.fill();
+          }
+        }
+
+        function drawParticle(p, color, size, intensity) {
+          var pr = project(p, viewProj, vp);
+          if (pr.depth < 0.001) return;
+          var r = size * (1 / Math.max(0.2, pr.depth)) * dpr * 0.5;
+          var alpha = clamp(intensity * (0.25 + 0.75 * Math.min(pr.depth, 8) / 8), 0, 1);
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, Math.max(1, r), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',' + alpha.toFixed(3) + ')';
+          ctx.fill();
+        }
+
+        var vp = {
+          left: -1, right: 1, top: 1, bottom: -1, near: 0.1, far: 30
+        };
+
+        // --- animation loop ---
+        var lastTime = performance.now();
+
+        function frame(now) {
+          var dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+          state.time += dt;
+
+          // smooth progress (driven by scroll)
+          state.progress = lerp(state.progress, state.targetProgress, 1 - Math.pow(0.001, dt));
+          state.smoothMouseX = lerp(state.smoothMouseX, state.mouseX, 1 - Math.pow(0.005, dt));
+          state.smoothMouseY = lerp(state.smoothMouseY, state.mouseY, 1 - Math.pow(0.005, dt));
+
+          var p = state.progress;
+
+          // Camera
+          var eye = vec3(
+            lerp(CAM_ORBIT_EYE_0.x, CAM_ORBIT_EYE_1.x, p),
+            lerp(CAM_ORBIT_EYE_0.y, CAM_ORBIT_EYE_1.y, p),
+            lerp(CAM_ORBIT_EYE_0.z, CAM_ORBIT_EYE_1.z, p));
+          var target = vec3(
+            lerp(CAM_TARGET_0.x, CAM_TARGET_1.x, p),
+            lerp(CAM_TARGET_0.y, CAM_TARGET_1.y, p),
+            lerp(CAM_TARGET_0.z, CAM_TARGET_1.z, p));
+
+          // Mouse tilt
+          var tilt = 0.35;
+          eye.x += state.smoothMouseX * tilt;
+          target.x += state.smoothMouseX * tilt * 0.4;
+
+          var fov = Math.PI / 3.4;
+          var aspect = canvas.width / canvas.height;
+          var proj = perspective(fov, aspect, 0.1, 40);
+          var view = lookAt(eye, target, vec3(0, 1, 0));
+          var viewProj = multiply(proj, view);
+
+          // Scene transforms
+          // Orbit slows down as you scroll toward the end; also gentle bob.
+          var orbitSpeed = 0.6 * (1 - p * 0.6);
+          var orbitAmount = 0.18 * orbitSpeed;
+
+          // Compute interpolated node positions (orbit around hub)
+          for (var i = 0; i < nodes.length; i++) {
+            var base = nodes[i].pos;
+            var angleOffset = state.time * orbitSpeed + nodes[i].phase * 0.25;
+            var orbitR = (nodes[i].baseRadius > 0.18) ? 0 : 1.7;
+            var yOff = Math.sin(angleOffset * 2) * 0.18 * (1 - p * 0.4);
+            // hub stays put
+            if (i === 0) {
+              nodePositions[i] = vec3(0, 0.5 + Math.sin(state.time * 0.7) * 0.04, 0);
+            } else {
+              var a = Math.atan2(base.z, base.x) + angleOffset * 0.06;
+              var r = orbitR + Math.sin(state.time * 0.5 + nodes[i].phase) * 0.05;
+              var y = base.y + yOff + Math.sin(state.time * 0.6 + nodes[i].phase) * 0.05;
+              nodePositions[i] = vec3(
+                Math.cos(a) * r,
+                y,
+                Math.sin(a) * r);
+            }
+          }
+
+          // particles drift
+          var particlePositions = particles.map(function (pt, idx) {
+            var b = pt.basePos;
+            var t = state.time + pt.phase;
+            return vec3(
+              b.x + Math.sin(t * 0.4 + pt.phase) * 0.15 + pt.vel.x * state.time * 10,
+              b.y + Math.cos(t * 0.35 + pt.phase * 1.3) * 0.12 + pt.vel.y * state.time * 10,
+              b.z + Math.sin(t * 0.5 + pt.phase * 0.7) * 0.15 + pt.vel.z * state.time * 10);
+          });
+
+          // Draw
+          var w = canvas.width;
+          var h = canvas.height;
+          ctx.clearRect(0, 0, w, h);
+
+          // Far-field ambient gradient vignette
+          var grad = ctx.createRadialGradient(
+            w * 0.5 + state.smoothMouseX * 60 * dpr,
+            h * 0.4 + state.smoothMouseY * 40 * dpr,
+            0,
+            w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+          grad.addColorStop(0, 'rgba(201,243,91,0.06)');
+          grad.addColorStop(0.4, 'rgba(201,243,91,0.02)');
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // Draw edges (with depth-aware intensity)
+          for (var e = 0; e < edges.length; e++) {
+            var fromIdx = edges[e].from;
+            var toIdx = edges[e].to;
+            var from = nodePositions[fromIdx];
+            var to = nodePositions[toIdx];
+            var intensity = 0.6 + 0.4 * Math.sin(state.time * 0.6 + e);
+            drawLine(from, to, nodes[fromIdx].color, state.smoothMouseX * (1 - p), intensity);
+          }
+
+          // Draw particles behind nodes for depth layering (particles usually further)
+          for (var pt = 0; pt < particles.length; pt++) {
+            var pp = particlePositions[pt];
+            drawParticle(pp, particles[pt].color, particles[pt].size, 0.8);
+          }
+
+          // Draw nodes
+          for (var n = 0; n < nodes.length; n++) {
+            var np = nodePositions[n];
+            var col = nodes[n].color;
+            var radius = nodes[n].baseRadius;
+            var glow = true;
+            var intensity = 0.9 + 0.1 * Math.sin(state.time * 0.8 + nodes[n].phase);
+            drawNode(np, col, radius, intensity, glow);
+          }
+
+          requestAnimationFrame(frame);
+        }
+
+        // --- scroll driver ---
+        function updateScroll() {
+          var doc = document.documentElement;
+          var scrollTop = window.scrollY || doc.scrollTop || 0;
+          var scrollHeight = Math.max(1, (document.body.scrollHeight || 0) - window.innerHeight);
+          var progress = clamp(scrollTop / scrollHeight, 0, 1);
+          state.targetProgress = progress;
+        }
+
+        var ticking = false;
+        window.addEventListener('scroll', function () {
+          if (!ticking) {
+            window.requestAnimationFrame(function () {
+              updateScroll();
+              ticking = false;
+            });
+            ticking = true;
+          }
+        }, { passive: true });
+
+        // also update on resize/load after layout settles
+        window.addEventListener('load', updateScroll);
+        setTimeout(updateScroll, 100);
+
+        // --- mouse parallax (gentle) ---
+        window.addEventListener('mousemove', function (e) {
+          state.mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+          state.mouseY = (e.clientY / window.innerHeight) * 2 - 1;
+        }, { passive: true });
+
+        // --- scroll reveal for DOM cards ---
+        var reveals = document.querySelectorAll('.reveal');
+        if ('IntersectionObserver' in window) {
+          var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('in');
+                io.unobserve(entry.target);
+              }
+            });
+          }, { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
+          reveals.forEach(function (el) { io.observe(el); });
+        } else {
+          reveals.forEach(function (el) { el.classList.add('in'); });
+        }
+
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
 </html>

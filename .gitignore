@@ -13,5 +13,6 @@ out.txt
 *.exe
 *.blockmap
 *.yml
+!*.github/workflows/*.yml
 *.ps1
 *.tmp
